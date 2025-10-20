@@ -8,6 +8,10 @@ main Orders
 	.include "HEADER" REPOSITORY, record="header"
 	.include "DETAIL" REPOSITORY, structure="strDetail"
 
+	record 
+		temp_a ,a10
+		endrecord
+
 	record
 		system_date		,a20
 		year			,d4 @system_date
@@ -31,11 +35,24 @@ main Orders
 		max             ,i4,3       ;Maximum detail records currently supported
 	endrecord
 
-porc
 
-	xcall startup
-	xcall process
-	xcall shutdown
+	record 
+
+		display_date ,a10
+
+		disp_year ,a4 @display_date
+		disp_month ,a2 @display_date+5
+		disp_day ,a2 @display_date+8
+
+
+		endrecord
+
+
+proc
+
+	call startup
+	call process
+	call shutdown
 
 	stop
 
@@ -214,6 +231,12 @@ Order_detail,
 	begin
 
 		incr count
+				
+		if (count.gt.max) 
+			begin
+			call extend_dynamic_memory
+			end
+			
 		xcall s_bld(temp,,"Order Detail (Entering item %d of %d)",count,max)
 		xcall w_brdr(detail_id,WB_TITLE,%atrim(temp))
 
@@ -225,7 +248,7 @@ Order_detail,
 		end
 
 		xcall input(detail_id,4,15,^m(strDetail[count].od_qty,m_handle),1)
-		xcall input(detail_id,5,15,^m(strDetail[count].od_unitprice,m_handle),1)
+		xcall input(detail_id,5,15,^m(strDetail[count].od_unit_price,m_handle),1)
 
 		^m(strDetail[count].od_number,m_handle)=oh_number
 		^m(strDetail[count].od_item,m_handle)=count
@@ -258,7 +281,7 @@ View_order,
 	xcall display_text(header_id,4,2,"Customer account:")
 	xcall display_text(header_id,5,2,"      Order date:")
 	xcall display_text(header_id,6,2,"       Placed by:")
-	xcall display_text(heeder_id,7,2,"       Sales rep:")
+	xcall display_text(header_id,7,2,"       Sales rep:")
 
 	repeat
 	begin
@@ -268,18 +291,27 @@ View_order,
 		if oh_number.eq.0
 			exitloop
 
-		if (%file_access(FileOp.ReadNext,hchan,header,oh_number).ne.FileResult.OK) then
+		if (%file_access(FileOp.Read,hchan,header,oh_number).ne.FileResult.OK) then
 			xcall display_message("Order not found!")
 		else
 		begin
 			data keyPressed, a1
 
 			xcall display_text(header_id,4,20,oh_customer)
-			xcall display_text(header_id,5,20,^a(oh_date))
+			
+			temp_a = oh_date , "XXXX/XX/XX"
+
+			display_date = temp_a
+
+;			xcall display_text(header_id,5,20,^a(oh_date))
+			xcall display_text(header_id,5,20,disp_month + "/" + disp_day + "/" + disp_year)
+					
+
+			xcall display_text(header_id,5,30,"(mm/dd/yyyy)")
 			xcall display_text(header_id,6,20,oh_contact)
 			xcall display_text(header_id,7,20,^a(oh_salesrep))
 
-			xcall display_text(header_id,9,2,"Press RETURN to view order details: ")
+			xcall display_text(header_id,9,4,"Press RETURN to view order details: ")
 			xcall wait_key(header_id,9,38,keyPressed)
 
 			call view_order_detail
